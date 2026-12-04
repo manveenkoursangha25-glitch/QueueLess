@@ -1,0 +1,502 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>QueueLess | Smart Queue Management</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f5f3fc;
+            color: #25243a;
+            padding: 30px 15px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+
+        header h1 {
+            color: #7555d9;
+            font-size: 40px;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: #777487;
+            font-size: 16px;
+        }
+
+        .section {
+            background: white;
+            padding: 30px;
+            margin-bottom: 25px;
+            border-radius: 16px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.04);
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 13px;
+            margin-bottom: 18px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        .priority-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .priority-option input {
+            width: auto;
+            margin: 0;
+        }
+
+        button {
+            background: #7555d9;
+            color: white;
+            border: none;
+            padding: 14px 22px;
+            border-radius: 9px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            opacity: 0.88;
+        }
+
+        .result {
+            background: #f0ecff;
+            padding: 22px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+
+        .token {
+            font-size: 32px;
+            color: #7555d9;
+            font-weight: bold;
+            margin: 12px 0;
+        }
+
+        .error {
+            background: #ffecec;
+            color: #b42318;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .success {
+            color: #168b55;
+            font-weight: bold;
+        }
+
+        .prediction {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 18px;
+        }
+
+        .prediction-card {
+            background: white;
+            border-radius: 10px;
+            padding: 18px;
+        }
+
+        .prediction-card p {
+            color: #777487;
+            margin-bottom: 8px;
+        }
+
+        .prediction-card h3 {
+            font-size: 25px;
+            color: #7555d9;
+        }
+
+        .status {
+            font-weight: bold;
+            color: #168b55;
+        }
+
+        .cancel-btn {
+            background: #b42318;
+            margin-top: 15px;
+        }
+
+        .footer {
+            text-align: center;
+            color: #888;
+            padding: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .prediction {
+                grid-template-columns: 1fr;
+            }
+
+            .section {
+                padding: 20px;
+            }
+
+            header h1 {
+                font-size: 32px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <h1>QueueLess</h1>
+        <p>Smart Queue Management System</p>
+        <p>Book your token. Track your position. Save your time.</p>
+    </header>
+
+    {% if error %}
+        <div class="error">{{ error }}</div>
+    {% endif %}
+
+    <!-- BOOKING SECTION -->
+
+    <div class="section">
+
+        <h2>Book Your Token</h2>
+
+        <form action="/book" method="POST">
+
+            <label for="customer">Your Name</label>
+
+            <input
+                type="text"
+                id="customer"
+                name="customer"
+                placeholder="Enter your full name"
+                required
+            >
+
+            <label for="service">Select Service</label>
+
+            <select id="service" name="service" required>
+                <option value="">Choose a service</option>
+                <option value="Bank">Bank</option>
+                <option value="Healthcare">Healthcare</option>
+                <option value="Customer Support">Customer Support</option>
+                <option value="Government Service">Government Service</option>
+                <option value="Other">Other</option>
+            </select>
+
+            <div class="priority-option">
+                <input
+                    type="checkbox"
+                    id="priority"
+                    name="priority"
+                    value="yes"
+                >
+
+                <label for="priority">
+                    Priority Customer
+                </label>
+            </div>
+
+            <button type="submit">
+                Generate My Token
+            </button>
+
+        </form>
+
+        {% if success %}
+
+            <div class="result">
+
+                <p class="success">
+                    Token generated successfully!
+                </p>
+
+                <div class="token">
+                    {{ success.token }}
+                </div>
+
+                <p><strong>Customer:</strong> {{ success.customer }}</p>
+
+                <p><strong>Service:</strong> {{ success.service }}</p>
+
+                <p>
+                    <strong>Priority:</strong>
+                    {{ "Yes" if success.priority else "No" }}
+                </p>
+
+                <p style="margin-top: 15px;">
+                    Save your token number to track your queue.
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- TRACKING SECTION -->
+
+    <div class="section">
+
+        <h2>Track Your Token</h2>
+
+        <form action="/track" method="POST">
+
+            <label for="token">Enter Your Token Number</label>
+
+            <input
+                type="text"
+                id="token"
+                name="token"
+                placeholder="Example: QL001"
+                required
+            >
+
+            <button type="submit">
+                Track My Queue
+            </button>
+
+        </form>
+
+        {% if tracking %}
+
+            <div class="result" id="trackingResult">
+
+                <p><strong>Token Number:</strong>
+                    <span id="trackToken">{{ tracking.token }}</span>
+                </p>
+
+                <p style="margin-top: 10px;">
+                    <strong>Status:</strong>
+                    <span id="trackStatus" class="status">
+                        {{ tracking.status }}
+                    </span>
+                </p>
+
+                <div class="prediction">
+
+                    <div class="prediction-card">
+                        <p>Queue Position</p>
+                        <h3 id="trackPosition">
+                            {{ tracking.position if tracking.position is not none else "—" }}
+                        </h3>
+                    </div>
+
+                    <div class="prediction-card">
+                        <p>Estimated Waiting Time</p>
+                        <h3 id="trackWait">
+                            {% if tracking.estimated_wait_minutes is not none %}
+                                {{ tracking.estimated_wait_minutes }} min
+                            {% else %}
+                                —
+                            {% endif %}
+                        </h3>
+                    </div>
+
+                </div>
+
+                <p id="trackingMessage" style="margin-top: 18px;">
+                    Your queue information refreshes automatically.
+                </p>
+
+                <button
+                    type="button"
+                    class="cancel-btn"
+                    id="cancelButton"
+                    onclick="cancelMyToken()"
+                >
+                    Cancel My Token
+                </button>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+    <div class="footer">
+        QueueLess | Smart Queue Management System
+    </div>
+
+</div>
+
+
+<!-- LIVE TRACKING JAVASCRIPT -->
+
+{% if tracking %}
+
+<script>
+
+    const tokenId = {{ tracking.token | tojson }};
+
+    async function updateTracking() {
+
+        try {
+
+            const response = await fetch(
+                "/track-status?token=" + encodeURIComponent(tokenId)
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                document.getElementById("trackingMessage").textContent =
+                    data.error || "Unable to update tracking.";
+                return;
+            }
+
+            document.getElementById("trackStatus").textContent =
+                data.status;
+
+            document.getElementById("trackPosition").textContent =
+                data.position ?? "—";
+
+            if (data.estimated_wait_minutes !== null &&
+                data.estimated_wait_minutes !== undefined) {
+
+                document.getElementById("trackWait").textContent =
+                    data.estimated_wait_minutes + " min";
+
+            } else {
+
+                document.getElementById("trackWait").textContent = "—";
+
+            }
+
+            const cancelButton =
+                document.getElementById("cancelButton");
+
+            if (data.status !== "Waiting") {
+                cancelButton.style.display = "none";
+            }
+
+            if (data.status === "Serving") {
+
+                document.getElementById("trackingMessage").textContent =
+                    "It's your turn! Please proceed to the service counter.";
+
+            } else if (data.status === "Completed") {
+
+                document.getElementById("trackingMessage").textContent =
+                    "Your service has been completed. Thank you!";
+
+            } else if (data.status === "Cancelled") {
+
+                document.getElementById("trackingMessage").textContent =
+                    "This token has been cancelled.";
+
+            } else {
+
+                document.getElementById("trackingMessage").textContent =
+                    "Your queue information refreshes automatically.";
+
+            }
+
+        } catch (error) {
+
+            console.error("Tracking update error:", error);
+
+        }
+
+    }
+
+
+    // CANCEL TOKEN
+
+    async function cancelMyToken() {
+
+        const confirmed = confirm(
+            "Are you sure you want to cancel your token?"
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+
+            const response = await fetch("/cancel", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+
+                body: "token=" + encodeURIComponent(tokenId)
+
+            });
+
+            const data = await response.json();
+
+            document.getElementById("trackingMessage").textContent =
+                data.message || data.error;
+
+            if (!data.error) {
+                updateTracking();
+            }
+
+        } catch (error) {
+
+            console.error(error);
+
+            document.getElementById("trackingMessage").textContent =
+                "Unable to cancel token.";
+
+        }
+
+    }
+
+
+    // REFRESH EVERY FIVE SECONDS
+
+    updateTracking();
+
+    setInterval(updateTracking, 5000);
+
+</script>
+
+{% endif %}
+
+</body>
+</html>

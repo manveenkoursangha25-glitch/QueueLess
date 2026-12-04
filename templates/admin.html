@@ -1,0 +1,1272 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QueueLess - Admin Dashboard</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            font-family: Arial, sans-serif;
+            background: #f4f5fb;
+            color: #222;
+        }
+
+        .container { max-width: 1250px; margin: auto; }
+        h1 { color: #4b35a5; }
+        .subtitle { color: #666; }
+        .section-title { margin-top: 30px; }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .card, .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+        }
+
+        .card h3 { font-size: 14px; color: #777; }
+
+        .number {
+            font-size: 30px;
+            font-weight: bold;
+            color: #4b35a5;
+        }
+
+        .panel { margin-top: 22px; }
+
+        button {
+            border: none;
+            padding: 11px 17px;
+            border-radius: 7px;
+            cursor: pointer;
+            color: white;
+            margin: 5px 5px 5px 0;
+        }
+
+        button:hover { opacity: 0.85; }
+        .primary { background: #5b43bd; }
+        .success { background: #198754; }
+        .secondary { background: #6c757d; }
+
+        .current-customer { line-height: 1.8; margin-bottom: 15px; }
+
+        .filters {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 15px 0;
+        }
+
+        input, select {
+            padding: 11px;
+            border: 1px solid #ddd;
+            border-radius: 7px;
+            font-size: 14px;
+        }
+
+        input { flex: 1; min-width: 200px; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            min-width: 1050px;
+        }
+
+        th, td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th { background: #f5f3fc; color: #4b35a5; }
+
+        .table-container { overflow-x: auto; }
+
+        .status {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .Waiting { background: #fff1cc; color: #8a6100; }
+        .Serving { background: #dceaff; color: #2455a0; }
+        .Completed { background: #d8f5e2; color: #176b38; }
+        .Cancelled { background: #ffe0e0; color: #a32222; }
+
+        .message { margin-top: 12px; font-weight: bold; }
+        .empty { color: #777; padding: 20px; }
+
+        .date-cell {
+            white-space: nowrap;
+            font-size: 13px;
+        }
+
+        /* GENERAL ANALYTICS */
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 18px;
+            margin-top: 20px;
+        }
+
+        .analytics-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+        }
+
+        .analytics-card h3 {
+            margin-top: 0;
+            color: #4b35a5;
+        }
+
+        .chart-row { margin: 20px 0; }
+
+        .chart-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 7px;
+            font-size: 14px;
+        }
+
+        .bar-background {
+            width: 100%;
+            height: 13px;
+            background: #eeeef5;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .bar {
+            height: 100%;
+            width: 0%;
+            border-radius: 20px;
+            transition: width 0.5s ease;
+        }
+
+        .completed-bar { background: #28a36a; }
+        .waiting-bar { background: #e5ad32; }
+        .serving-bar { background: #4385d6; }
+        .cancelled-bar { background: #df6262; }
+        .priority-bar { background: #7558ca; }
+        .regular-bar { background: #39a5a0; }
+
+        .rate-number {
+            font-size: 36px;
+            font-weight: bold;
+            color: #4b35a5;
+            margin: 12px 0;
+        }
+
+        .analytics-note {
+            font-size: 12px;
+            color: #888;
+            margin-top: 15px;
+        }
+
+        .last-updated {
+            color: #888;
+            font-size: 12px;
+            text-align: right;
+        }
+
+        /* PEAK-HOUR ANALYTICS */
+
+        .peak-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 15px;
+            margin-top: 18px;
+        }
+
+        .peak-chart {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 14px 10px;
+            align-items: end;
+            min-height: 230px;
+            padding: 20px 10px 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .peak-hour {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: end;
+            min-width: 0;
+            height: 190px;
+            gap: 7px;
+        }
+
+        .peak-count {
+            font-size: 12px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .peak-bar-track {
+            display: flex;
+            align-items: end;
+            width: min(100%, 42px);
+            height: 135px;
+            background: #eeeef5;
+            border-radius: 8px 8px 3px 3px;
+            overflow: hidden;
+        }
+
+        .peak-bar {
+            width: 100%;
+            min-height: 0;
+            background: #7558ca;
+            border-radius: 7px 7px 2px 2px;
+            transition: height 0.4s ease;
+        }
+
+        .peak-hour.is-busiest .peak-bar {
+            background: #28a36a;
+        }
+
+        .peak-label {
+            font-size: 11px;
+            color: #666;
+            white-space: nowrap;
+        }
+
+        .peak-note {
+            color: #888;
+            font-size: 12px;
+            line-height: 1.5;
+            margin-top: 12px;
+        }
+
+        /* SERVICE-WISE ANALYTICS */
+
+        .service-panel {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+            margin-top: 20px;
+        }
+
+        .service-panel h3 {
+            color: #4b35a5;
+            margin-top: 0;
+        }
+
+        .service-chart-row { margin: 22px 0; }
+
+        .service-chart-label {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .service-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .service-total-bar,
+        .service-completed-bar {
+            height: 12px;
+            border-radius: 20px;
+            transition: width 0.5s ease;
+            min-width: 0;
+        }
+
+        .service-total-bar { background: #7558ca; }
+        .service-completed-bar { background: #28a36a; }
+
+        .service-legend {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+            margin-top: 18px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .purple-dot { background: #7558ca; }
+        .green-dot { background: #28a36a; }
+
+        .service-table {
+            min-width: 900px;
+        }
+
+        .service-table td,
+        .service-table th {
+            font-size: 13px;
+        }
+
+        .service-status {
+            font-weight: bold;
+        }
+
+        .service-loading {
+            color: #777;
+            padding: 18px 0;
+        }
+
+        @media(max-width: 600px) {
+            body { padding: 12px; }
+            .number { font-size: 25px; }
+            .service-chart-label { font-size: 12px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>QueueLess Admin Dashboard</h1>
+    <p class="subtitle">Smart Queue Management System</p>
+
+    <h2 class="section-title">Queue Overview</h2>
+
+    <div class="stats">
+        <div class="card">
+            <h3>Total Tokens</h3>
+            <div class="number" id="totalTokens">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Waiting Customers</h3>
+            <div class="number" id="waitingCustomers">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Currently Serving</h3>
+            <div class="number" id="currentlyServing">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Completed Services</h3>
+            <div class="number" id="completedServices">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Cancelled Tokens</h3>
+            <div class="number" id="cancelledTokens">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Average Service Time</h3>
+            <div class="number">
+                <span id="averageServiceTime">5</span>
+                <small>min</small>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="section-title">Customer Statistics</h2>
+
+    <div class="stats">
+        <div class="card">
+            <h3>Priority Customers</h3>
+            <div class="number" id="priorityCustomers">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Regular Customers</h3>
+            <div class="number" id="regularCustomers">0</div>
+        </div>
+    </div>
+
+    <!-- GENERAL VISUAL ANALYTICS -->
+
+    <h2 class="section-title">Queue Analytics</h2>
+    <p class="subtitle">
+        Visual insights into queue performance and customer distribution.
+    </p>
+
+    <div class="analytics-grid">
+
+        <div class="analytics-card">
+            <h3>Queue Status Distribution</h3>
+
+            <div class="chart-row">
+                <div class="chart-label">
+                    <span>Completed</span>
+                    <strong id="completedChartValue">0</strong>
+                </div>
+                <div class="bar-background">
+                    <div class="bar completed-bar" id="completedBar"></div>
+                </div>
+            </div>
+
+            <div class="chart-row">
+                <div class="chart-label">
+                    <span>Waiting</span>
+                    <strong id="waitingChartValue">0</strong>
+                </div>
+                <div class="bar-background">
+                    <div class="bar waiting-bar" id="waitingBar"></div>
+                </div>
+            </div>
+
+            <div class="chart-row">
+                <div class="chart-label">
+                    <span>Serving</span>
+                    <strong id="servingChartValue">0</strong>
+                </div>
+                <div class="bar-background">
+                    <div class="bar serving-bar" id="servingBar"></div>
+                </div>
+            </div>
+
+            <div class="chart-row">
+                <div class="chart-label">
+                    <span>Cancelled</span>
+                    <strong id="cancelledChartValue">0</strong>
+                </div>
+                <div class="bar-background">
+                    <div class="bar cancelled-bar" id="cancelledBar"></div>
+                </div>
+            </div>
+
+            <p class="analytics-note">
+                Distribution of all generated tokens.
+            </p>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Customer Type Distribution</h3>
+
+            <div class="chart-row">
+                <div class="chart-label">
+                    <span>Priority Customers</span>
+                    <strong id="priorityChartValue">0</strong>
+                </div>
+                <div class="bar-background">
+                    <div class="bar priority-bar" id="priorityBar"></div>
+                </div>
+            </div>
+
+            <div class="chart-row">
+                <div class="chart-label">
+                    <span>Regular Customers</span>
+                    <strong id="regularChartValue">0</strong>
+                </div>
+                <div class="bar-background">
+                    <div class="bar regular-bar" id="regularBar"></div>
+                </div>
+            </div>
+
+            <p class="analytics-note">
+                Comparison of priority and regular customers.
+            </p>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Service Completion Rate</h3>
+
+            <div class="rate-number" id="completionRate">0%</div>
+
+            <div class="bar-background" style="height:16px;">
+                <div class="bar completed-bar"
+                     id="completionRateBar"
+                     style="height:16px;">
+                </div>
+            </div>
+
+            <p class="analytics-note">
+                Percentage of generated tokens whose service has been completed.
+            </p>
+        </div>
+
+    </div>
+
+    <p class="last-updated" id="analyticsUpdated">
+        Waiting for analytics...
+    </p>
+
+    <!-- SERVICE-WISE ANALYTICS -->
+
+    <h2 class="section-title">Service-wise Analytics</h2>
+
+    <p class="subtitle">
+        Compare customer volume and service performance across different service categories.
+    </p>
+
+    <div class="service-panel">
+        <h3>Customer Distribution by Service</h3>
+
+        <div id="serviceChart">
+            <p class="service-loading">Loading service analytics...</p>
+        </div>
+
+        <div class="service-legend">
+            <span><span class="legend-dot purple-dot"></span>Total Customers</span>
+            <span><span class="legend-dot green-dot"></span>Completed Services</span>
+        </div>
+    </div>
+
+    <div class="service-panel">
+        <h3>Detailed Service Performance</h3>
+
+        <div class="table-container">
+            <table class="service-table">
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Total Customers</th>
+                        <th>Waiting</th>
+                        <th>Serving</th>
+                        <th>Completed</th>
+                        <th>Cancelled</th>
+                        <th>Avg. Waiting (min)</th>
+                        <th>Avg. Service (min)</th>
+                    </tr>
+                </thead>
+
+                <tbody id="serviceTable">
+                    <tr>
+                        <td colspan="8" class="empty">
+                            Loading service analytics...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="analytics-note">
+            Average times are calculated from records with valid start and completion timestamps.
+            Historical records without timestamps are excluded.
+        </p>
+    </div>
+
+    <p class="last-updated" id="serviceAnalyticsUpdated">
+        Waiting for service analytics...
+    </p>
+
+    <!-- PEAK-HOUR ANALYTICS -->
+
+    <h2 class="section-title">Peak Hour Analytics</h2>
+    <p class="subtitle">
+        See when customers have historically booked their tokens during the day.
+    </p>
+
+    <div class="peak-summary">
+        <div class="card">
+            <h3>Busiest Hour</h3>
+            <div class="number" id="busiestHour">--</div>
+        </div>
+
+        <div class="card">
+            <h3>Customers During Peak Hour</h3>
+            <div class="number" id="peakCustomerCount">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Average Bookings per Clock Hour</h3>
+            <div class="number" id="averageBookingsPerHour">0</div>
+        </div>
+    </div>
+
+    <div class="service-panel">
+        <h3>Customer Arrivals Across 24 Hours</h3>
+
+        <div id="peakHourChart">
+            <p class="service-loading">Loading peak-hour analytics...</p>
+        </div>
+
+        <p class="peak-note">
+            Each bar represents bookings made during that clock hour, across all dates
+            currently stored in the system. This is historical activity, not a forecast.
+        </p>
+    </div>
+
+    <p class="last-updated" id="peakHourUpdated">
+        Waiting for peak-hour analytics...
+    </p>
+
+    <!-- CURRENT CUSTOMER -->
+
+    <div class="panel">
+        <h2>Currently Serving</h2>
+
+        <div id="currentCustomer" class="current-customer">
+            No customer is currently being served.
+        </div>
+
+        <button class="primary" onclick="callNextCustomer()">
+            Call Next Customer
+        </button>
+
+        <button class="success" onclick="completeService()">
+            Complete Service
+        </button>
+
+        <button class="secondary" onclick="loadDashboard()">
+            Refresh Dashboard
+        </button>
+
+        <div id="message" class="message"></div>
+    </div>
+
+    <!-- WAITING QUEUE -->
+
+    <div class="panel">
+        <h2>Waiting Queue</h2>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Position</th>
+                        <th>Token</th>
+                        <th>Customer</th>
+                        <th>Service</th>
+                        <th>Priority</th>
+                        <th>Estimated Wait</th>
+                    </tr>
+                </thead>
+
+                <tbody id="queueTable">
+                    <tr>
+                        <td colspan="6">Loading queue...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- QUEUE HISTORY -->
+
+    <div class="panel">
+        <h2>Complete Queue History</h2>
+
+        <p class="subtitle">
+            View and search all previously generated customer tokens.
+        </p>
+
+        <div class="filters">
+            <input
+                type="text"
+                id="historySearch"
+                placeholder="Search token or customer name..."
+                oninput="renderHistory()"
+            >
+
+            <select id="statusFilter" onchange="renderHistory()">
+                <option value="All">All Statuses</option>
+                <option value="Waiting">Waiting</option>
+                <option value="Serving">Serving</option>
+                <option value="Completed">Completed</option>
+                <option value="Cancelled">Cancelled</option>
+            </select>
+
+            <button class="primary" onclick="loadHistory()">
+                Refresh History
+            </button>
+        </div>
+
+        <p id="historyCount">Loading history...</p>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Token</th>
+                        <th>Customer Name</th>
+                        <th>Service</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Booking Date & Time</th>
+                        <th>Completion Date & Time</th>
+                    </tr>
+                </thead>
+
+                <tbody id="historyTable">
+                    <tr>
+                        <td colspan="7">Loading history...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+
+    let allHistory = [];
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, function(char) {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[char];
+        });
+    }
+
+    function formatDateTime(value) {
+        if (!value) return "Not available";
+
+        const date = new Date(value);
+
+        if (isNaN(date.getTime())) return "Not available";
+
+        return date.toLocaleString();
+    }
+
+    function formatMinutes(value) {
+        if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+            return "N/A";
+        }
+
+        return Number(value).toFixed(2);
+    }
+
+    // UPDATE GENERAL BAR CHART
+
+    function updateBar(barId, valueId, value, total) {
+
+        const percentage = total > 0
+            ? (value / total) * 100
+            : 0;
+
+        document.getElementById(barId).style.width =
+            Math.min(percentage, 100) + "%";
+
+        document.getElementById(valueId).textContent = value;
+    }
+
+    // LOAD GENERAL ANALYTICS
+
+    async function loadAnalytics() {
+
+        try {
+            const response = await fetch("/admin/analytics");
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                throw new Error(data.error || "Analytics unavailable");
+            }
+
+            const total = Number(data.total_tokens) || 0;
+            const waiting = Number(data.waiting_customers) || 0;
+            const serving = data.currently_serving ? 1 : 0;
+            const completed = Number(data.completed_services) || 0;
+            const cancelled = Number(data.cancelled_tokens) || 0;
+            const priority = Number(data.priority_customers) || 0;
+            const regular = Number(data.regular_customers) || 0;
+            const average = Number(data.average_service_time) || 0;
+
+            document.getElementById("totalTokens").textContent = total;
+            document.getElementById("waitingCustomers").textContent = waiting;
+            document.getElementById("currentlyServing").textContent = serving;
+            document.getElementById("completedServices").textContent = completed;
+            document.getElementById("cancelledTokens").textContent = cancelled;
+
+            document.getElementById("priorityCustomers").textContent = priority;
+            document.getElementById("regularCustomers").textContent = regular;
+
+            document.getElementById("averageServiceTime").textContent =
+                average.toFixed(2);
+
+            updateBar("completedBar", "completedChartValue", completed, total);
+            updateBar("waitingBar", "waitingChartValue", waiting, total);
+            updateBar("servingBar", "servingChartValue", serving, total);
+            updateBar("cancelledBar", "cancelledChartValue", cancelled, total);
+
+            updateBar("priorityBar", "priorityChartValue", priority, total);
+            updateBar("regularBar", "regularChartValue", regular, total);
+
+            const completionRate = total > 0
+                ? (completed / total) * 100
+                : 0;
+
+            document.getElementById("completionRate").textContent =
+                completionRate.toFixed(1) + "%";
+
+            document.getElementById("completionRateBar").style.width =
+                completionRate + "%";
+
+            document.getElementById("analyticsUpdated").textContent =
+                "Last updated: " + new Date().toLocaleTimeString();
+
+        } catch (error) {
+            console.error("Analytics error:", error);
+        }
+    }
+
+    // LOAD SERVICE-WISE ANALYTICS
+
+    async function loadServiceAnalytics() {
+
+        const chart = document.getElementById("serviceChart");
+        const table = document.getElementById("serviceTable");
+
+        try {
+            const response = await fetch("/admin/service-analytics");
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                throw new Error(data.error || "Service analytics unavailable");
+            }
+
+            const services = data.services || [];
+
+            if (services.length === 0) {
+                chart.innerHTML = `
+                    <p class="empty">No service records available yet.</p>
+                `;
+
+                table.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="empty">
+                            No service records available yet.
+                        </td>
+                    </tr>
+                `;
+
+                return;
+            }
+
+            // CUSTOMER DISTRIBUTION CHART
+
+            const maxCustomers = Math.max(
+                ...services.map(service => Number(service.total_customers) || 0),
+                1
+            );
+
+            chart.innerHTML = services.map(service => {
+
+                const total = Number(service.total_customers) || 0;
+                const completed = Number(service.completed_services) || 0;
+
+                const totalWidth = (total / maxCustomers) * 100;
+                const completedWidth = (completed / maxCustomers) * 100;
+
+                return `
+                    <div class="service-chart-row">
+
+                        <div class="service-chart-label">
+                            <strong>${escapeHTML(service.service)}</strong>
+                            <span>${total} customers</span>
+                        </div>
+
+                        <div class="service-bars">
+                            <div class="bar-background">
+                                <div class="service-total-bar"
+                                     style="width:${totalWidth}%;">
+                                </div>
+                            </div>
+
+                            <div class="bar-background">
+                                <div class="service-completed-bar"
+                                     style="width:${completedWidth}%;">
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                `;
+
+            }).join("");
+
+            // DETAILED SERVICE TABLE
+
+            table.innerHTML = services.map(service => {
+
+                return `
+                    <tr>
+                        <td><strong>${escapeHTML(service.service)}</strong></td>
+                        <td>${Number(service.total_customers) || 0}</td>
+                        <td>${Number(service.waiting_customers) || 0}</td>
+                        <td>${Number(service.currently_serving) || 0}</td>
+                        <td class="service-status">
+                            ${Number(service.completed_services) || 0}
+                        </td>
+                        <td>${Number(service.cancelled_tokens) || 0}</td>
+                        <td>${formatMinutes(service.average_wait_minutes)}</td>
+                        <td>${formatMinutes(service.average_service_minutes)}</td>
+                    </tr>
+                `;
+
+            }).join("");
+
+            document.getElementById("serviceAnalyticsUpdated").textContent =
+                "Service analytics updated: " + new Date().toLocaleTimeString();
+
+        } catch (error) {
+            console.error("Service analytics error:", error);
+
+            chart.innerHTML = `
+                <p class="empty">
+                    Unable to load service analytics. Please check the server.
+                </p>
+            `;
+
+            table.innerHTML = `
+                <tr>
+                    <td colspan="8" class="empty">
+                        Unable to load service analytics.
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    // LOAD PEAK-HOUR ANALYTICS
+
+    async function loadPeakHourAnalytics() {
+
+        const chart = document.getElementById("peakHourChart");
+
+        try {
+            const response = await fetch("/admin/peak-hour-analytics");
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                throw new Error(data.error || "Peak-hour analytics unavailable");
+            }
+
+            const hourlyData = data.hourly_data || [];
+            const busiestHour = data.busiest_hour;
+            const peakCustomers = Number(data.peak_customers) || 0;
+            const average = Number(data.average_customers_per_hour) || 0;
+
+            document.getElementById("busiestHour").textContent =
+                busiestHour || "No data";
+
+            document.getElementById("peakCustomerCount").textContent =
+                peakCustomers;
+
+            document.getElementById("averageBookingsPerHour").textContent =
+                average.toFixed(2);
+
+            if (hourlyData.length === 0) {
+                chart.innerHTML = '<p class="empty">No hourly booking data available.</p>';
+                return;
+            }
+
+            const maxCustomers = Math.max(
+                ...hourlyData.map(item => Number(item.customers) || 0),
+                1
+            );
+
+            chart.innerHTML = `
+                <div class="peak-chart">
+                    ${hourlyData.map(item => {
+                        const count = Number(item.customers) || 0;
+                        const height = count > 0
+                            ? Math.max((count / maxCustomers) * 100, 4)
+                            : 0;
+                        const isBusiest = busiestHour === item.time;
+
+                        return `
+                            <div class="peak-hour ${isBusiest ? "is-busiest" : ""}"
+                                 title="${escapeHTML(item.time)}: ${count} bookings">
+                                <span class="peak-count">${count}</span>
+                                <div class="peak-bar-track">
+                                    <div class="peak-bar" style="height:${height}%;"></div>
+                                </div>
+                                <span class="peak-label">${escapeHTML(item.time.slice(0, 5))}</span>
+                            </div>
+                        `;
+                    }).join("")}
+                </div>
+            `;
+
+            document.getElementById("peakHourUpdated").textContent =
+                "Peak-hour analytics updated: " + new Date().toLocaleTimeString();
+
+        } catch (error) {
+            console.error("Peak-hour analytics error:", error);
+            chart.innerHTML = `
+                <p class="empty">
+                    Unable to load peak-hour analytics. Please check the server.
+                </p>
+            `;
+        }
+    }
+
+    // LOAD WAITING QUEUE
+
+    async function loadWaitingQueue() {
+
+        try {
+            const response = await fetch("/admin/waiting");
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                throw new Error(data.error || "Unable to load queue");
+            }
+
+            const table = document.getElementById("queueTable");
+            const customers = data.customers || [];
+
+            if (customers.length === 0) {
+                table.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="empty">
+                            No customers are waiting.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            table.innerHTML = customers.map(customer => `
+                <tr>
+                    <td>${escapeHTML(customer.position)}</td>
+                    <td>${escapeHTML(customer.token)}</td>
+                    <td>${escapeHTML(customer.customer)}</td>
+                    <td>${escapeHTML(customer.service)}</td>
+                    <td>${customer.priority ? "Yes" : "No"}</td>
+                    <td>${escapeHTML(customer.estimated_wait_minutes)} min</td>
+                </tr>
+            `).join("");
+
+        } catch (error) {
+            console.error("Waiting queue error:", error);
+        }
+    }
+
+    // LOAD CURRENT CUSTOMER
+
+    async function loadCurrentCustomer() {
+
+        try {
+            const response = await fetch("/admin/current");
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                throw new Error(data.error || "Unable to load current customer");
+            }
+
+            const area = document.getElementById("currentCustomer");
+            const customer = data.customer;
+
+            if (!customer) {
+                area.textContent =
+                    "No customer is currently being served.";
+                return;
+            }
+
+            area.innerHTML = `
+                <strong>Token:</strong> ${escapeHTML(customer.token)}<br>
+                <strong>Name:</strong> ${escapeHTML(customer.customer)}<br>
+                <strong>Service:</strong> ${escapeHTML(customer.service)}<br>
+                <strong>Status:</strong> ${escapeHTML(customer.status)}
+            `;
+
+        } catch (error) {
+            console.error("Current customer error:", error);
+        }
+    }
+
+    // LOAD QUEUE HISTORY
+
+    async function loadHistory() {
+
+        const table = document.getElementById("historyTable");
+
+        try {
+            table.innerHTML = `
+                <tr>
+                    <td colspan="7">Loading history...</td>
+                </tr>
+            `;
+
+            const response = await fetch("/admin/history");
+            const data = await response.json();
+
+            if (!response.ok || data.error) {
+                throw new Error(data.error || "Unable to load history");
+            }
+
+            allHistory = (data.customers || []).slice().reverse();
+
+            renderHistory();
+
+        } catch (error) {
+            console.error("History error:", error);
+
+            table.innerHTML = `
+                <tr>
+                    <td colspan="7" class="empty">
+                        Unable to load queue history.
+                    </td>
+                </tr>
+            `;
+
+            document.getElementById("historyCount").textContent =
+                "History unavailable.";
+        }
+    }
+
+    // SEARCH AND FILTER HISTORY
+
+    function renderHistory() {
+
+        const search = document.getElementById("historySearch")
+            .value.toLowerCase().trim();
+
+        const status = document.getElementById("statusFilter").value;
+        const table = document.getElementById("historyTable");
+
+        const filtered = allHistory.filter(customer => {
+
+            const matchesSearch =
+                String(customer.token || "").toLowerCase().includes(search) ||
+                String(customer.customer_name || "").toLowerCase().includes(search);
+
+            const matchesStatus =
+                status === "All" || customer.status === status;
+
+            return matchesSearch && matchesStatus;
+        });
+
+        document.getElementById("historyCount").textContent =
+            `Showing ${filtered.length} of ${allHistory.length} records`;
+
+        if (filtered.length === 0) {
+            table.innerHTML = `
+                <tr>
+                    <td colspan="7" class="empty">
+                        No matching records found.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        table.innerHTML = filtered.map(customer => {
+
+            const bookingDate = formatDateTime(customer.created_at);
+
+            const completionDate = customer.completed_at
+                ? formatDateTime(customer.completed_at)
+                : "Not completed";
+
+            return `
+                <tr>
+                    <td>${escapeHTML(customer.token)}</td>
+                    <td>${escapeHTML(customer.customer_name)}</td>
+                    <td>${escapeHTML(customer.service)}</td>
+                    <td>${customer.priority ? "Yes" : "No"}</td>
+                    <td>
+                        <span class="status ${escapeHTML(customer.status)}">
+                            ${escapeHTML(customer.status)}
+                        </span>
+                    </td>
+                    <td class="date-cell">
+                        ${escapeHTML(bookingDate)}
+                    </td>
+                    <td class="date-cell">
+                        ${escapeHTML(completionDate)}
+                    </td>
+                </tr>
+            `;
+
+        }).join("");
+    }
+
+    // CALL NEXT CUSTOMER
+
+    async function callNextCustomer() {
+
+        try {
+            const response = await fetch("/admin/call-next", {
+                method: "POST"
+            });
+
+            const data = await response.json();
+
+            document.getElementById("message").textContent =
+                data.message || data.error || "Request completed.";
+
+            await loadDashboard();
+
+        } catch (error) {
+            document.getElementById("message").textContent =
+                "Unable to call the next customer.";
+        }
+    }
+
+    // COMPLETE SERVICE
+
+    async function completeService() {
+
+        try {
+            const response = await fetch("/admin/complete", {
+                method: "POST"
+            });
+
+            const data = await response.json();
+
+            document.getElementById("message").textContent =
+                data.message || data.error || "Request completed.";
+
+            await loadDashboard();
+
+        } catch (error) {
+            document.getElementById("message").textContent =
+                "Unable to complete service.";
+        }
+    }
+
+    // REFRESH DASHBOARD
+
+    async function loadDashboard() {
+
+        await Promise.all([
+            loadAnalytics(),
+            loadServiceAnalytics(),
+            loadPeakHourAnalytics(),
+            loadWaitingQueue(),
+            loadCurrentCustomer(),
+            loadHistory()
+        ]);
+    }
+
+    // INITIAL LOAD
+
+    loadDashboard();
+
+    // AUTOMATIC REFRESH EVERY 5 SECONDS
+
+    setInterval(loadDashboard, 5000);
+
+</script>
+
+</body>
+</html>
