@@ -158,6 +158,26 @@
             margin-top: 15px;
         }
 
+        .cancel-code {
+            background: #fff;
+            border: 1px dashed #7555d9;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            overflow-wrap: anywhere;
+        }
+
+        .cancel-code strong {
+            color: #7555d9;
+            font-size: 18px;
+        }
+
+        .warning {
+            color: #a15c00;
+            margin-top: 12px;
+            line-height: 1.5;
+        }
+
         .footer {
             text-align: center;
             color: #888;
@@ -202,6 +222,8 @@
 
         <form action="/book" method="POST">
 
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
             <label for="customer">Your Name</label>
 
             <input
@@ -224,6 +246,7 @@
             </select>
 
             <div class="priority-option">
+
                 <input
                     type="checkbox"
                     id="priority"
@@ -234,6 +257,7 @@
                 <label for="priority">
                     Priority Customer
                 </label>
+
             </div>
 
             <button type="submit">
@@ -263,8 +287,21 @@
                     {{ "Yes" if success.priority else "No" }}
                 </p>
 
-                <p style="margin-top: 15px;">
-                    Save your token number to track your queue.
+                <div class="cancel-code">
+
+                    <p><strong>Your Private Cancellation Code</strong></p>
+
+                    <p style="margin-top: 10px;">
+                        {{ success.cancel_secret }}
+                    </p>
+
+                </div>
+
+                <p class="warning">
+                    Important: Save this private code somewhere safe.
+                    You will need both your token number and this code
+                    if you want to cancel your booking. It cannot be
+                    recovered if you lose it.
                 </p>
 
             </div>
@@ -281,6 +318,8 @@
         <h2>Track Your Token</h2>
 
         <form action="/track" method="POST">
+
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <label for="token">Enter Your Token Number</label>
 
@@ -302,7 +341,8 @@
 
             <div class="result" id="trackingResult">
 
-                <p><strong>Token Number:</strong>
+                <p>
+                    <strong>Token Number:</strong>
                     <span id="trackToken">{{ tracking.token }}</span>
                 </p>
 
@@ -339,14 +379,33 @@
                     Your queue information refreshes automatically.
                 </p>
 
-                <button
-                    type="button"
-                    class="cancel-btn"
-                    id="cancelButton"
-                    onclick="cancelMyToken()"
-                >
-                    Cancel My Token
-                </button>
+                {% if tracking.status == "Waiting" %}
+
+                    <div id="cancellationSection">
+
+                        <label for="cancelSecret" style="margin-top: 20px;">
+                            Private Cancellation Code
+                        </label>
+
+                        <input
+                            type="password"
+                            id="cancelSecret"
+                            placeholder="Enter your private cancellation code"
+                            autocomplete="off"
+                        >
+
+                        <button
+                            type="button"
+                            class="cancel-btn"
+                            id="cancelButton"
+                            onclick="cancelMyToken()"
+                        >
+                            Cancel My Token
+                        </button>
+
+                    </div>
+
+                {% endif %}
 
             </div>
 
@@ -380,8 +439,10 @@
             const data = await response.json();
 
             if (!response.ok || data.error) {
+
                 document.getElementById("trackingMessage").textContent =
                     data.error || "Unable to update tracking.";
+
                 return;
             }
 
@@ -403,11 +464,11 @@
 
             }
 
-            const cancelButton =
-                document.getElementById("cancelButton");
+            const cancellationSection =
+                document.getElementById("cancellationSection");
 
-            if (data.status !== "Waiting") {
-                cancelButton.style.display = "none";
+            if (cancellationSection && data.status !== "Waiting") {
+                cancellationSection.style.display = "none";
             }
 
             if (data.status === "Serving") {
@@ -441,9 +502,20 @@
     }
 
 
-    // CANCEL TOKEN
+    // CANCEL TOKEN USING PRIVATE CODE
 
     async function cancelMyToken() {
+
+        const cancelSecret =
+            document.getElementById("cancelSecret").value.trim();
+
+        if (!cancelSecret) {
+
+            document.getElementById("trackingMessage").textContent =
+                "Please enter your private cancellation code.";
+
+            return;
+        }
 
         const confirmed = confirm(
             "Are you sure you want to cancel your token?"
@@ -455,30 +527,41 @@
 
         try {
 
+            const csrfToken = document.querySelector(
+                'input[name="csrf_token"]'
+            ).value;
+
             const response = await fetch("/cancel", {
 
                 method: "POST",
 
                 headers: {
-                    "Content-Type": "application/x-www-form-urlencoded"
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-CSRFToken": csrfToken
                 },
 
-                body: "token=" + encodeURIComponent(tokenId)
+                body:
+                    "token=" + encodeURIComponent(tokenId) +
+                    "&cancel_secret=" + encodeURIComponent(cancelSecret)
 
             });
 
             const data = await response.json();
 
             document.getElementById("trackingMessage").textContent =
-                data.message || data.error;
+                data.message || data.error || "Cancellation request failed.";
 
-            if (!data.error) {
-                updateTracking();
+            if (!data.error && response.ok) {
+
+                document.getElementById("cancelSecret").value = "";
+
+                await updateTracking();
+
             }
 
         } catch (error) {
 
-            console.error(error);
+            console.error("Cancellation error:", error);
 
             document.getElementById("trackingMessage").textContent =
                 "Unable to cancel token.";

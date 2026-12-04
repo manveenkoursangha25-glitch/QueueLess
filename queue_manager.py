@@ -4,6 +4,9 @@ from datetime import datetime
 import threading
 
 import database
+import secrets
+import hashlib
+import hmac
 
 
 class QueueManager:
@@ -171,12 +174,17 @@ class QueueManager:
         return round(estimated_wait, 1)
 
     # Generate a new token
+        # Generate a new token
     def generate_token(self, customer, service, priority=False):
-
         with self.lock:
-
             token_id = f"QL{self.token_counter:03d}"
             self.token_counter += 1
+
+            cancel_secret = secrets.token_urlsafe(24)
+
+            cancel_secret_hash = hashlib.sha256(
+                cancel_secret.encode("utf-8")
+            ).hexdigest()
 
             token = {
                 "token": token_id,
@@ -189,7 +197,7 @@ class QueueManager:
                 "completed_at": None
             }
 
-            database.save_customer(token)
+            database.save_customer(token, cancel_secret_hash)
 
             self.all_tokens[token_id] = token
 
@@ -198,7 +206,10 @@ class QueueManager:
             else:
                 self.normal_queue.append(token_id)
 
-            return token
+            return {
+                "token": token,
+                "cancel_secret": cancel_secret
+            }
 
     # Get queue position
     def get_position(self, token_id):
@@ -242,18 +253,30 @@ class QueueManager:
 
             return result
 
-    # Cancel a waiting token
-    def cancel_token(self, token_id):
-
+        # Cancel a waiting token
+    def cancel_token(self, token_id, cancel_secret):
         with self.lock:
-
             token = self.all_tokens.get(token_id)
 
             if not token:
-                return {"error": "Token not found"}
+                return {"error": "Invalid token or cancellation code"}
+
+            if not isinstance(cancel_secret, str) or not cancel_secret:
+                return {"error": "Invalid token or cancellation code"}
+
+            stored_hash = database.get_cancel_secret_hash(token_id)
+
+            supplied_hash = hashlib.sha256(
+                cancel_secret.encode("utf-8")
+            ).hexdigest()
+
+            if not stored_hash or not hmac.compare_digest(
+                stored_hash,
+                supplied_hash
+            ):
+                return {"error": "Invalid token or cancellation code"}
 
             if token["status"] != "Waiting":
-
                 return {
                     "error": "Only waiting tokens can be cancelled"
                 }

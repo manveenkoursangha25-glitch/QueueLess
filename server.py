@@ -2,15 +2,17 @@
 import socket
 import threading
 import json
+import os
 
 from queue_manager import QueueManager
 import database
 
 
-HOST = "127.0.0.1"
-PORT = 5050
+# Local defaults; cloud configuration can override them.
+HOST = os.environ.get("TCP_BIND_HOST", "127.0.0.1")
+PORT = int(os.environ.get("TCP_PORT", "5050"))
 
-# One shared queue manager for all client connections
+# One shared queue manager for all client connections.
 queue_manager = QueueManager()
 
 
@@ -18,7 +20,7 @@ def process_request(request):
 
     action = request.get("action")
 
-    # 1. Register a new customer
+    # REGISTER NEW CUSTOMER
     if action == "register":
 
         customer = request.get("customer", "").strip()
@@ -30,7 +32,7 @@ def process_request(request):
                 "error": "Customer name and service are required"
             }
 
-        token = queue_manager.generate_token(
+        result = queue_manager.generate_token(
             customer,
             service,
             priority
@@ -38,70 +40,75 @@ def process_request(request):
 
         return {
             "message": "Token generated successfully",
-            "token": token
+            "token": result["token"],
+            "cancel_secret": result["cancel_secret"]
         }
 
-    # 2. Check token status
+    # CHECK TOKEN STATUS
     elif action == "status":
 
         token_id = request.get("token", "").strip().upper()
 
         return queue_manager.get_token_status(token_id)
 
-    # 3. Cancel a token
+    # CANCEL TOKEN WITH PRIVATE CODE
     elif action == "cancel":
 
         token_id = request.get("token", "").strip().upper()
+        cancel_secret = request.get("cancel_secret", "")
 
-        return queue_manager.cancel_token(token_id)
+        return queue_manager.cancel_token(
+            token_id,
+            cancel_secret
+        )
 
-    # 4. Call the next customer
+    # CALL NEXT CUSTOMER
     elif action == "call_next":
 
         return queue_manager.call_next_customer()
 
-    # 5. Complete current service
+    # COMPLETE CURRENT SERVICE
     elif action == "complete":
 
         return queue_manager.complete_current_customer()
 
-    # 6. Get all waiting customers
+    # GET WAITING CUSTOMERS
     elif action == "waiting":
 
         return {
             "customers": queue_manager.get_all_waiting()
         }
 
-    # 7. Get currently serving customer
+    # GET CURRENT CUSTOMER
     elif action == "current":
 
         return {
             "customer": queue_manager.get_current_customer()
         }
 
-    # 8. Get queue summary
+    # QUEUE SUMMARY
     elif action == "summary":
 
         return queue_manager.get_queue_summary()
 
-    # 9. Get queue analytics
+    # GENERAL ANALYTICS
     elif action == "analytics":
 
         return queue_manager.get_queue_analytics()
 
-    # 10. Get service-wise analytics
+    # SERVICE-WISE ANALYTICS
     elif action == "service_analytics":
 
         return {
             "services": queue_manager.get_service_analytics()
         }
 
-    # 11. Get peak-hour analytics
+    # PEAK-HOUR ANALYTICS
     elif action == "peak_hour_analytics":
 
         return queue_manager.get_peak_hour_analytics()
 
-    # 12. Get complete queue history from SQLite
+    # QUEUE HISTORY
     elif action == "history":
 
         customers = database.get_all_customers()
@@ -110,7 +117,6 @@ def process_request(request):
             "customers": customers
         }
 
-    # Unknown request
     else:
 
         return {
@@ -137,7 +143,6 @@ def handle_client(client_socket, address):
 
                 buffer += data
 
-                # Process newline-separated JSON requests
                 while b"\n" in buffer:
 
                     message, buffer = buffer.split(b"\n", 1)
@@ -147,7 +152,9 @@ def handle_client(client_socket, address):
 
                     try:
 
-                        request = json.loads(message.decode("utf-8"))
+                        request = json.loads(
+                            message.decode("utf-8")
+                        )
 
                         response = process_request(request)
 
@@ -159,7 +166,10 @@ def handle_client(client_socket, address):
 
                     except Exception as error:
 
-                        print("Request processing error:", error)
+                        print(
+                            "Request processing error:",
+                            error
+                        )
 
                         response = {
                             "error": "Server failed to process request"
@@ -175,7 +185,9 @@ def handle_client(client_socket, address):
 
     except Exception as error:
 
-        print(f"Client connection error {address}: {error}")
+        print(
+            f"Client connection error {address}: {error}"
+        )
 
     finally:
 
@@ -196,7 +208,6 @@ def start_server():
     )
 
     server.bind((HOST, PORT))
-
     server.listen(10)
 
     print("===================================")
@@ -231,4 +242,5 @@ def start_server():
 
 if __name__ == "__main__":
 
+    database.initialize_database()
     start_server()
