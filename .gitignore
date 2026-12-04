@@ -4,3 +4,11 @@ __pycache__/
 .DS_Store
 queueless.db
 .env
+.neon
+node_modules/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3

@@ -1,5 +1,6 @@
 
 import os
+from dotenv import load_dotenv
 import hmac
 from datetime import timedelta
 from functools import wraps
@@ -18,7 +19,7 @@ from flask import (
 from tcp_client import send_request
 from flask_wtf.csrf import CSRFProtect
 
-
+load_dotenv(".env.local")
 app = Flask(__name__)
 csrf = CSRFProtect(app)
 
@@ -60,6 +61,12 @@ def admin_required(function):
 
 @app.route("/")
 def home():
+
+    return render_template("welcome.html")
+
+
+@app.route("/customer")
+def customer():
 
     return render_template("index.html")
 

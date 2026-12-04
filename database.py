@@ -1,27 +1,32 @@
 
-import sqlite3
 import os
 from pathlib import Path
 from datetime import datetime
 
-DATABASE_NAME = os.environ.get(
-    "DATABASE_PATH",
-    "queueless.db"
-)
+import psycopg
+from psycopg.rows import dict_row
+from dotenv import load_dotenv
+
+
+# Load Neon credentials from the project's .env.local file.
+ENV_FILE = Path(__file__).resolve().parent / ".env.local"
+load_dotenv(ENV_FILE)
+
+DATABASE_URL = os.environ.get("DATABASE_URL")
 
 
 def get_connection():
 
-    database_path = Path(DATABASE_NAME)
-    database_path.parent.mkdir(parents=True, exist_ok=True)
+    if not DATABASE_URL:
+        raise RuntimeError(
+            "DATABASE_URL is missing. Check your .env.local file."
+        )
 
-    connection = sqlite3.connect(
-        DATABASE_NAME,
-        timeout=30
+    connection = psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row,
+        connect_timeout=15
     )
-
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA busy_timeout = 30000")
 
     return connection
 
@@ -31,41 +36,36 @@ def initialize_database():
     connection = get_connection()
 
     try:
-        cursor = connection.cursor()
+        with connection.cursor() as cursor:
 
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS customers (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                token TEXT UNIQUE NOT NULL,
-                customer_name TEXT NOT NULL,
-                service TEXT NOT NULL,
-                priority INTEGER DEFAULT 0,
-                status TEXT DEFAULT 'Waiting',
-                created_at TEXT NOT NULL,
-                started_at TEXT,
-                completed_at TEXT,
-                cancel_secret_hash TEXT
-            )
-        """)
-
-        cursor.execute("PRAGMA table_info(customers)")
-        columns = [
-            column["name"] for column in cursor.fetchall()
-        ]
-
-        if "completed_at" not in columns:
             cursor.execute("""
-                ALTER TABLE customers ADD COLUMN completed_at TEXT
+                CREATE TABLE IF NOT EXISTS customers (
+                    id SERIAL PRIMARY KEY,
+                    token TEXT UNIQUE NOT NULL,
+                    customer_name TEXT NOT NULL,
+                    service TEXT NOT NULL,
+                    priority INTEGER DEFAULT 0,
+                    status TEXT DEFAULT 'Waiting',
+                    created_at TEXT NOT NULL,
+                    started_at TEXT,
+                    completed_at TEXT,
+                    cancel_secret_hash TEXT
+                )
             """)
 
-        if "started_at" not in columns:
             cursor.execute("""
-                ALTER TABLE customers ADD COLUMN started_at TEXT
+                ALTER TABLE customers
+                ADD COLUMN IF NOT EXISTS completed_at TEXT
             """)
 
-        if "cancel_secret_hash" not in columns:
             cursor.execute("""
-                ALTER TABLE customers ADD COLUMN cancel_secret_hash TEXT
+                ALTER TABLE customers
+                ADD COLUMN IF NOT EXISTS started_at TEXT
+            """)
+
+            cursor.execute("""
+                ALTER TABLE customers
+                ADD COLUMN IF NOT EXISTS cancel_secret_hash TEXT
             """)
 
         connection.commit()
@@ -73,7 +73,7 @@ def initialize_database():
     finally:
         connection.close()
 
-    print("QueueLess database initialized successfully!")
+    print("QueueLess PostgreSQL database initialized successfully!")
 
 
 def save_customer(token_data, cancel_secret_hash):
@@ -81,29 +81,29 @@ def save_customer(token_data, cancel_secret_hash):
     connection = get_connection()
 
     try:
-        cursor = connection.cursor()
+        with connection.cursor() as cursor:
 
-        cursor.execute("""
-            INSERT INTO customers
-            (
-                token,
-                customer_name,
-                service,
-                priority,
-                status,
-                created_at,
+            cursor.execute("""
+                INSERT INTO customers
+                (
+                    token,
+                    customer_name,
+                    service,
+                    priority,
+                    status,
+                    created_at,
+                    cancel_secret_hash
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """, (
+                token_data["token"],
+                token_data["customer"],
+                token_data["service"],
+                int(token_data["priority"]),
+                token_data["status"],
+                token_data["created_at"],
                 cancel_secret_hash
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            token_data["token"],
-            token_data["customer"],
-            token_data["service"],
-            int(token_data["priority"]),
-            token_data["status"],
-            token_data["created_at"],
-            cancel_secret_hash
-        ))
+            ))
 
         connection.commit()
 
@@ -116,17 +116,17 @@ def get_cancel_secret_hash(token):
     connection = get_connection()
 
     try:
-        cursor = connection.cursor()
+        with connection.cursor() as cursor:
 
-        cursor.execute("""
-            SELECT cancel_secret_hash
-            FROM customers
-            WHERE token = ?
-        """, (token,))
+            cursor.execute("""
+                SELECT cancel_secret_hash
+                FROM customers
+                WHERE token = %s
+            """, (token,))
 
-        row = cursor.fetchone()
+            row = cursor.fetchone()
 
-        return row["cancel_secret_hash"] if row else None
+            return row["cancel_secret_hash"] if row else None
 
     finally:
         connection.close()
@@ -137,35 +137,35 @@ def update_customer_status(token, status):
     connection = get_connection()
 
     try:
-        cursor = connection.cursor()
+        with connection.cursor() as cursor:
 
-        if status == "Serving":
+            if status == "Serving":
 
-            started_at = datetime.now().isoformat()
+                started_at = datetime.now().isoformat()
 
-            cursor.execute("""
-                UPDATE customers
-                SET status = ?, started_at = ?
-                WHERE token = ?
-            """, (status, started_at, token))
+                cursor.execute("""
+                    UPDATE customers
+                    SET status = %s, started_at = %s
+                    WHERE token = %s
+                """, (status, started_at, token))
 
-        elif status == "Completed":
+            elif status == "Completed":
 
-            completed_at = datetime.now().isoformat()
+                completed_at = datetime.now().isoformat()
 
-            cursor.execute("""
-                UPDATE customers
-                SET status = ?, completed_at = ?
-                WHERE token = ?
-            """, (status, completed_at, token))
+                cursor.execute("""
+                    UPDATE customers
+                    SET status = %s, completed_at = %s
+                    WHERE token = %s
+                """, (status, completed_at, token))
 
-        else:
+            else:
 
-            cursor.execute("""
-                UPDATE customers
-                SET status = ?
-                WHERE token = ?
-            """, (status, token))
+                cursor.execute("""
+                    UPDATE customers
+                    SET status = %s
+                    WHERE token = %s
+                """, (status, token))
 
         connection.commit()
 
@@ -178,24 +178,24 @@ def get_all_customers():
     connection = get_connection()
 
     try:
-        cursor = connection.cursor()
+        with connection.cursor() as cursor:
 
-        cursor.execute("""
-            SELECT
-                id,
-                token,
-                customer_name,
-                service,
-                priority,
-                status,
-                created_at,
-                started_at,
-                completed_at
-            FROM customers
-            ORDER BY id ASC
-        """)
+            cursor.execute("""
+                SELECT
+                    id,
+                    token,
+                    customer_name,
+                    service,
+                    priority,
+                    status,
+                    created_at,
+                    started_at,
+                    completed_at
+                FROM customers
+                ORDER BY id ASC
+            """)
 
-        return [dict(row) for row in cursor.fetchall()]
+            return cursor.fetchall()
 
     finally:
         connection.close()
@@ -206,26 +206,24 @@ def get_customer(token):
     connection = get_connection()
 
     try:
-        cursor = connection.cursor()
+        with connection.cursor() as cursor:
 
-        cursor.execute("""
-            SELECT
-                id,
-                token,
-                customer_name,
-                service,
-                priority,
-                status,
-                created_at,
-                started_at,
-                completed_at
-            FROM customers
-            WHERE token = ?
-        """, (token,))
+            cursor.execute("""
+                SELECT
+                    id,
+                    token,
+                    customer_name,
+                    service,
+                    priority,
+                    status,
+                    created_at,
+                    started_at,
+                    completed_at
+                FROM customers
+                WHERE token = %s
+            """, (token,))
 
-        customer = cursor.fetchone()
-
-        return dict(customer) if customer else None
+            return cursor.fetchone()
 
     finally:
         connection.close()
